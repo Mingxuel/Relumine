@@ -8,7 +8,47 @@
 
 **Relumine** 是一个开源、模块化、可分段升级的老电影 / 老视频 AI 重制工作台。它不训练视频模型：它把原片拆解成可复用的视觉资产与镜头语言，再编译成面向目标 AI 视频模型的**提示词 + 卡片（成片方案）**。同一份可编辑的 3D 场景，也可以通过可选的渲染器模块直接渲染成片。
 
-> **项目状态：早期设计阶段。** 当前仓库仅有项目说明与许可证，尚无可用代码。后续将逐步补充架构契约、原型与模块 SDK。
+> **项目状态：早期开发阶段。** 仓库里已有一个可点击的 P0 UI 原型（仅模拟数据）。核心流程、模块运行时与桌面壳仍在开发中，架构契约与模块 SDK 会随后补充。
+
+## UI 原型（P0）
+
+仓库里已经有一个用 **React + TypeScript + Three.js** 实现的界面原型，覆盖首页、新建项目流程和全部五个步骤。当前**只使用模拟数据**——不会解码真实视频、不会运行 AI 模块、不会调用外部模型 API，也不会上传任何文件。
+
+![Relumine 工作台原型 · 场景](docs/ui/screenshots/stage-zh.png)
+
+**本地运行**（Node 20+ 与 pnpm）：
+
+```bash
+pnpm install
+pnpm dev        # http://127.0.0.1:5173
+# 或者
+pnpm build
+pnpm preview    # http://127.0.0.1:4173
+```
+
+**审阅用直达链接**（拼接在 dev / preview 地址后面）：
+
+| URL | 打开 |
+|---|---|
+| `?lang=zh&demo=ingest` | 第一步 — 导入与清洗 |
+| `?lang=zh&demo=analyze` | 第二步 — 解析 / 角色墙 |
+| `?lang=zh&demo=overview` | 第三步 — 分镜总览 |
+| `?lang=zh&demo=stage` | 第三步 — 3D 编辑台 |
+| `?lang=zh&demo=prompt` | 第四步 — 提示词方案 |
+| `?lang=zh&demo=deliver` | 第五步 — 最终方案 |
+
+把 `lang=zh` 换成 `lang=en` 可查看英文界面。3D 预演建议使用带 WebGL 的桌面版 Chromium 内核浏览器。
+
+**P0 可交互的部分**：首页与新建项目流程；第一步的滑动对比和清洗设置；第二步角色墙、分类页签与角色确认关卡；第三步分镜总览、可切换导演/机位视角的 WebGL 3D 预演、点选角色、资产库、检查器和剪映式时间线；第四步方案组件库与可编辑的编译结果；第五步任务列表、导出预览和模拟 API 生成流程。
+
+**刻意模拟的部分**：真实文件解码与清洗、AI 解析与 3D 资产生成、真实模型 API 调用、最终 3D 渲染和多轨编辑。完整设计与待评审问题见 [UI 方案](docs/ui/proposal.zh-CN.md)。
+
+原型带一个浏览器冒烟测试：
+
+```bash
+pnpm preview        # 一个终端里启动预览
+pnpm smoke          # 需要本机 Edge / Chrome，详见 scripts/smoke.mjs
+```
 
 ## 为什么做 Relumine
 
@@ -48,15 +88,23 @@ Relumine 的路线是：**先看懂原片，再拆成可复用的资产，最后
 - **内容寻址缓存**：只重算受影响的下游步骤。
 - **契约测试与校验 CLI**：让模块作者（以及 AI 编程助手）能方便地开发、验证和上架组件。
 
-## 计划技术栈
+## 技术栈
 
-- 网页与桌面双端：React + TypeScript + Three.js，桌面端用 Electron 打包（同一套界面）
-- 本地 3D 预演：Three.js（代理模型 / LOD，低配友好）
-- 可选 3D 成片输出：渲染器模块（Three.js 快速渲染、本地 Blender 离线渲染、云端渲染农场、神经渲染）
-- 模块优先：Python SDK，同时支持任意语言通过进程 + 文件契约接入
+**P0 UI 原型中已使用**
+
+- React 18 + TypeScript + Vite、Tailwind CSS、Zustand、Three.js WebGL 渲染
+- `playwright-core` 浏览器冒烟测试（`scripts/smoke.mjs`）
+
+**接下来计划**
+
+- 桌面壳：用 Electron 打包同一套网页界面
+- 最终输出：通过适配器接入 AI 视频模型 API；可选 3D 渲染器模块（Three.js 快速渲染、本地 Blender、云端渲染农场、神经渲染）
+- 模块：优先 Python SDK，同时支持任意语言通过进程 + 文件契约接入
 - 场景与资产：版本化 JSON 场景语言 + glTF/GLB 代理资产
 
 ## 路线图（计划）
+
+P0 UI 原型是 M0 的早期切片；接下来是契约、模块运行时与资产管线。
 
 - [ ] **M0 骨架验证**：契约 v0、场景语言 v0、校验 CLI、Electron + Three.js 最小预演、示例模块、单镜头端到端导出
 - [ ] **M1 内部 Alpha**：1–3 分钟片段跑通五步流程，本地模块安装，方案包导出
@@ -66,6 +114,7 @@ Relumine 的路线是：**先看懂原片，再拆成可复用的资产，最后
 ## 设计文档
 
 - [UI 方案 v0.1（待评审）](docs/ui/proposal.zh-CN.md) · [English](docs/ui/proposal.md)
+- 原型截图：[场景 · 中文](docs/ui/screenshots/stage-zh.png) · [Stage · English](docs/ui/screenshots/stage-en.png) · [提示词方案](docs/ui/screenshots/prompt-zh.png) · [分镜总览](docs/ui/screenshots/overview-zh.png)
 
 ## 参与贡献
 

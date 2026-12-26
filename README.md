@@ -8,7 +8,47 @@ English | [简体中文](README.zh-CN.md)
 
 **Relumine** is an open-source, modular, upgradeable AI remake workbench for old films and vintage videos. It does not train video models: it deconstructs the source into reusable visual assets and cinematic language, then compiles them into a **prompt + card package (production plan)** for a target AI video model. The same editable 3D scene can also be rendered directly through optional renderer modules.
 
-> **Project status: early design stage.** This repository currently contains only the project description and license; there is no working code yet. Architecture contracts, prototypes, and the module SDK will follow.
+> **Project status: early development.** A clickable P0 UI prototype (mock data only) is now in the repository. The core pipeline, module runtime and desktop shell are still being built; architecture contracts and the module SDK will follow.
+
+## UI prototype (P0)
+
+A clickable **React + TypeScript + Three.js** prototype of the proposed interface is included. It covers the home page, new-project flow and all five steps, using **mock data only** — it does not decode video, run AI modules, call external model APIs, or upload anything.
+
+![Relumine workspace prototype — Stage](docs/ui/screenshots/stage-en.png)
+
+**Run locally** (Node 20+ and pnpm):
+
+```bash
+pnpm install
+pnpm dev        # http://127.0.0.1:5173
+# or
+pnpm build
+pnpm preview    # http://127.0.0.1:4173
+```
+
+**Review deep links** (append to the dev/preview URL):
+
+| URL | Opens |
+|---|---|
+| `?lang=zh&demo=ingest` | Step 1 — Ingest & cleaning |
+| `?lang=zh&demo=analyze` | Step 2 — Analysis / character wall |
+| `?lang=zh&demo=overview` | Step 3 — Storyboard overview |
+| `?lang=zh&demo=stage` | Step 3 — 3D stage |
+| `?lang=zh&demo=prompt` | Step 4 — Prompt scheme |
+| `?lang=zh&demo=deliver` | Step 5 — Final plan |
+
+Use `lang=en` for English. A Chromium-based desktop browser with WebGL is recommended for the 3D previs.
+
+**Interactive in P0**: home and new-project flow; Step 1 wipe comparison and cleaning settings; Step 2 character wall, category tabs and the character-confirmation gate; Step 3 storyboard overview, WebGL previs with director/camera views, object picking, asset library, context inspector and a CapCut-like audition timeline; Step 4 scheme library and editable compiled prompt; Step 5 task list, export preview and a mock API generation flow.
+
+**Deliberately mocked**: real file decoding and cleaning, AI analyzers and 3D asset generation, real model API calls, final 3D rendering and multi-track editing. See the [UI proposal](docs/ui/proposal.md) for the full design and review questions.
+
+The prototype has a browser smoke test:
+
+```bash
+pnpm preview        # in one terminal
+pnpm smoke          # needs local Edge / Chrome; see scripts/smoke.mjs
+```
 
 ## Why Relumine
 
@@ -48,15 +88,23 @@ Relumine's approach is to **understand the source first, decompose it into reusa
 - **Content-addressed caching**: only affected downstream steps are recomputed.
 - **Contract tests and validation CLI**: make it easy for module authors (and AI coding assistants) to build, verify, and publish components.
 
-## Planned tech stack
+## Tech stack
 
-- Web and desktop app: React + TypeScript + Three.js, packaged for desktop with Electron (same UI on both)
-- Local 3D previsualization: Three.js (proxy models / LOD, low-end friendly)
-- Optional final 3D output: renderer modules (Three.js quick render, local Blender offline render, cloud render farm, neural rendering)
-- Modules first: Python SDK, while any language can integrate through a process + file contract
+**In the P0 UI prototype**
+
+- React 18 + TypeScript + Vite, Tailwind CSS, Zustand, Three.js WebGL renderer
+- `playwright-core` browser smoke test (`scripts/smoke.mjs`)
+
+**Planned next**
+
+- Desktop shell: Electron packaging the same web UI
+- Final output: AI video model APIs through adapters; optional 3D renderer modules (Three.js quick render, local Blender, cloud render farm, neural rendering)
+- Modules: Python SDK first, while any language can integrate through a process + file contract
 - Scenes and assets: versioned JSON scene language + glTF/GLB proxy assets
 
 ## Roadmap (planned)
+
+The P0 UI prototype is an early slice of M0; contracts, module runtime and asset plumbing come next.
 
 - [ ] **M0 – Skeleton validation**: contract v0, scene language v0, validation CLI, minimal Electron + Three.js preview, sample module, single-shot end-to-end export
 - [ ] **M1 – Internal alpha**: run a 1–3 minute clip through all five steps, local module installation, plan package export
@@ -66,6 +114,7 @@ Relumine's approach is to **understand the source first, decompose it into reusa
 ## Design docs
 
 - [UI proposal v0.1 (for review)](docs/ui/proposal.md) · [UI 方案（简体中文）](docs/ui/proposal.zh-CN.md)
+- Prototype screenshots: [Stage · English](docs/ui/screenshots/stage-en.png) · [Stage · 中文](docs/ui/screenshots/stage-zh.png) · [Prompt scheme](docs/ui/screenshots/prompt-zh.png) · [Overview](docs/ui/screenshots/overview-zh.png)
 
 ## Contributing
 
