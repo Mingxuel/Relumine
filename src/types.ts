@@ -84,6 +84,19 @@ export interface ModelDef {
   maxSeconds: number;
 }
 
+export interface ImportedVideo {
+  name: string;
+  size: number;
+  mime: string;
+  duration: number;
+  width: number;
+  height: number;
+  fps?: number;
+  posterTime?: number;
+  /** JPEG data URL of a sampled frame, kept in memory for the P0 preview. */
+  poster: string;
+}
+
 export interface ToastMessage {
   id: number;
   text: string;

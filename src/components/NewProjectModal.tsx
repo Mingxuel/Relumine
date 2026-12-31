@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
-import { Check, ChevronRight, Clapperboard, Cpu, Upload } from 'lucide-react';
-import { MODELS } from '../data/mock';
+import { Check, ChevronRight, Clapperboard, Cpu, Loader2, Upload } from 'lucide-react';
+import { MODELS, formatTime } from '../data/mock';
 import { useI18n } from '../i18n';
+import { probeVideoFile } from '../lib/videoProbe';
 import { useAppStore } from '../store';
+import type { ImportedVideo } from '../types';
 import { Button, Chip, cx, Modal } from './ui';
 
 export function NewProjectModal() {
@@ -13,19 +15,59 @@ export function NewProjectModal() {
   const [name, setName] = useState('');
   const [modelId, setModelId] = useState('kling-3');
   const [fileName, setFileName] = useState('');
+  const [source, setSource] = useState<'sample' | 'file' | null>(null);
+  const [importedVideo, setImportedVideo] = useState<ImportedVideo | null>(null);
+  const [probing, setProbing] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const probeSeq = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const selectedModel = MODELS.find((model) => model.id === modelId) ?? MODELS[0];
-  const canCreate = Boolean(modelId && fileName);
+  const fileReady = source === 'sample' || (source === 'file' && importedVideo !== null);
+  const canCreate = Boolean(modelId && fileReady && !probing);
 
-  const handleFile = (file: File | null | undefined) => {
+  const useSampleClip = () => {
+    probeSeq.current += 1;
+    setSource('sample');
+    setFileName('wedding_1988.mov');
+    setImportedVideo(null);
+    setProbing(false);
+    setFileError(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleFile = async (file: File | null | undefined) => {
     if (!file) return;
+    const seq = ++probeSeq.current;
+    setSource('file');
     setFileName(file.name);
+    setImportedVideo(null);
+    setFileError(null);
+    setProbing(true);
+    try {
+      const meta = await probeVideoFile(file);
+      if (probeSeq.current !== seq) return;
+      setImportedVideo(meta);
+    } catch (error) {
+      console.error('Unable to read the selected video', error);
+      if (probeSeq.current !== seq) return;
+      setFileError('unreadable');
+    } finally {
+      if (probeSeq.current === seq) setProbing(false);
+    }
   };
 
   const create = () => {
     if (!canCreate) return;
-    createProject({ name, model: selectedModel.name });
+    const fallbackName =
+      source === 'sample'
+        ? "Zhang's Wedding"
+        : fileName.replace(/\.[^.]+$/, '') || 'Untitled project';
+    createProject({
+      name: name.trim() || fallbackName,
+      model: selectedModel.name,
+      video: source === 'file' ? importedVideo : null,
+    });
   };
 
   return (
@@ -40,10 +82,17 @@ export function NewProjectModal() {
       footer={
         <div className="flex items-center justify-between gap-4">
           <p className="text-[10.5px] leading-5 text-t3">
-            {canCreate
+            {probing
+              ? tr('Reading video metadata…', '正在读取视频元数据…')
+              : fileError
+                ? tr(
+                    'Could not read this video. Try another file or the sample clip.',
+                    '无法读取这个视频，请换一个文件或使用示例片段。',
+                  )
+                : canCreate
               ? tr(
-                  'P0 prototype: creating the project opens the workspace with mock data.',
-                  'P0 原型：创建后将进入带模拟数据的工作台。',
+                  'P0 prototype: the file is read locally for metadata and one preview frame. Later steps still use sample data.',
+                  'P0 原型：文件只在本地读取元数据与首帧预览；后续步骤仍使用示例数据。',
                 )
               : tr('Pick a target model and add a video to continue.', '请选择目标模型并添加视频后继续。')}
           </p>
@@ -147,7 +196,7 @@ export function NewProjectModal() {
             </span>
             <button
               type="button"
-              onClick={() => setFileName('wedding_1988.mov')}
+              onClick={useSampleClip}
               className="text-[10px] text-accent/80 underline decoration-dotted underline-offset-2 hover:text-accent"
             >
               {tr('Use the sample clip', '使用示例片段')}
@@ -158,7 +207,9 @@ export function NewProjectModal() {
             type="file"
             accept="video/*"
             className="hidden"
-            onChange={(event) => handleFile(event.target.files?.[0])}
+            onChange={(event) => {
+              void handleFile(event.target.files?.[0]);
+            }}
           />
           <button
             type="button"
@@ -166,11 +217,13 @@ export function NewProjectModal() {
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => {
               event.preventDefault();
-              handleFile(event.dataTransfer.files?.[0]);
+              void handleFile(event.dataTransfer.files?.[0]);
             }}
             className={cx(
               'flex w-full items-center gap-3 rounded-xl border border-dashed px-4 py-4 text-left transition-colors',
-              fileName
+              fileError
+                ? 'border-danger/40 bg-danger/[0.05]'
+                : fileReady
                 ? 'border-success/40 bg-success/[0.05]'
                 : 'border-line bg-bg2/40 hover:border-accent/40 hover:bg-bg2/70',
             )}
@@ -178,17 +231,36 @@ export function NewProjectModal() {
             <span
               className={cx(
                 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border',
-                fileName ? 'border-success/30 bg-success/10 text-success' : 'border-line bg-bg2 text-t2',
+                fileError
+                  ? 'border-danger/30 bg-danger/10 text-danger'
+                  : fileReady
+                    ? 'border-success/30 bg-success/10 text-success'
+                    : 'border-line bg-bg2 text-t2',
               )}
             >
-              {fileName ? <Clapperboard size={18} /> : <Upload size={17} />}
+              {probing ? (
+                <Loader2 size={17} className="animate-spin text-accent" />
+              ) : fileReady ? (
+                <Clapperboard size={18} />
+              ) : (
+                <Upload size={17} />
+              )}
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[12px] font-medium text-t1">
-                {fileName || tr('Drop a video here, or click to browse', '把视频拖到这里，或点击选择文件')}
+                {fileName ||
+                  tr('Drop a video here, or click to browse', '把视频拖到这里，或点击选择文件')}
               </span>
               <span className="mt-1 block text-[10px] text-t3">
-                {fileName
+                {source === 'file' && probing
+                  ? tr('Reading video metadata locally…', '正在本地读取视频元数据…')
+                  : source === 'file' && importedVideo
+                    ? `${formatTime(importedVideo.duration, true)} · ${importedVideo.width} × ${importedVideo.height}${
+                        importedVideo.fps ? ` · ${importedVideo.fps} fps` : ''
+                      } · ${(importedVideo.size / (1024 * 1024)).toFixed(1)} MB`
+                    : source === 'file' && fileError
+                      ? tr('Unreadable video — try another file.', '无法读取该视频，请换一个文件。')
+                      : source === 'sample'
                   ? tr(
                       'Sample metadata: 02:31 · 720 × 480 · 25 fps · mono · 4:3',
                       '示例元数据：02:31 · 720 × 480 · 25 fps · 单声道 · 4:3',
@@ -196,7 +268,13 @@ export function NewProjectModal() {
                   : tr('MP4, MOV, MKV, AVI · stays local during processing', 'MP4、MOV、MKV、AVI · 处理过程留在本地')}
               </span>
             </span>
-            {fileName ? (
+            {probing ? (
+              <span className="shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[9.5px] text-accent">
+                {tr('Reading…', '读取中…')}
+              </span>
+            ) : fileError ? (
+              <Chip tone="danger">{tr('Unreadable', '无法读取')}</Chip>
+            ) : fileReady ? (
               <span className="shrink-0 rounded-full border border-success/30 bg-success/10 px-2 py-0.5 text-[9.5px] text-success">
                 {tr('Ready', '已就绪')}
               </span>
@@ -206,8 +284,8 @@ export function NewProjectModal() {
           </button>
           <p className="mt-2 text-[10px] leading-4 text-t3">
             {tr(
-              'P0 prototype: files are not decoded yet. Import, cleaning and audio restoration arrive with the core pipeline.',
-              'P0 原型暂不解码真实文件；导入、清洗和音频修复将随核心流程一起接入。',
+              'P0 prototype: a chosen video is read locally in the browser for metadata and one preview frame. AI analysis, cleaning and audio restoration are not connected yet.',
+              'P0 原型：选择的视频只在本机浏览器里读取元数据与一帧预览画面；AI 解析、清洗与音频修复暂未接入。',
             )}
           </p>
         </div>

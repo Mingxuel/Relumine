@@ -10,6 +10,7 @@ import {
 } from './data/mock';
 import type {
   CharId,
+  ImportedVideo,
   Lang,
   SchemeId,
   Selection,
@@ -52,6 +53,7 @@ interface AppState {
   step: Step;
   projectName: string;
   model: string;
+  importedVideo: ImportedVideo | null;
 
   newProjectOpen: boolean;
   taskOpen: boolean;
@@ -82,7 +84,7 @@ interface AppState {
   toggleLang: () => void;
   openNewProject: () => void;
   closeNewProject: () => void;
-  createProject: (input: { name?: string; model: string }) => void;
+  createProject: (input: { name?: string; model: string; video?: ImportedVideo | null }) => void;
   openSample: () => void;
   goHome: () => void;
   setStep: (step: Step) => void;
@@ -127,6 +129,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   step: 1,
   projectName: "Zhang's Wedding",
   model: 'Kling 3.0',
+  importedVideo: null,
 
   newProjectOpen: false,
   taskOpen: false,
@@ -164,12 +167,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
   openNewProject: () => set({ newProjectOpen: true }),
   closeNewProject: () => set({ newProjectOpen: false }),
-  createProject: ({ name, model }) => {
+  createProject: ({ name, model, video }) => {
     set({
       page: 'workspace',
       step: 1,
       projectName: name?.trim() || 'Untitled project',
       model,
+      importedVideo: video ?? null,
       newProjectOpen: false,
       selectedShotId: 1,
       playhead: 0,
@@ -186,10 +190,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       promptOverrides: {},
       selectedDeliverTaskId: 1,
     });
+    const hasRealVideo = Boolean(video);
     get().showToast(
       get().lang === 'zh'
-        ? '项目已创建，开始清洗默认素材'
-        : 'Project created. Default cleaning started.',
+        ? hasRealVideo
+          ? '项目已创建：真实视频已载入预览；P0 尚未接入清洗与解析模块。'
+          : '项目已创建，开始清洗默认素材'
+        : hasRealVideo
+          ? 'Project created. Your video is loaded for preview; cleaning and analysis modules are not connected in P0.'
+          : 'Project created. Default cleaning started.',
     );
   },
   openSample: () => {
@@ -198,6 +207,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       step: 3,
       projectName: "Zhang's Wedding",
       model: 'Kling 3.0',
+      importedVideo: null,
       newProjectOpen: false,
       selectedShotId: 3,
       playhead: SHOTS[2].start + 0.5,

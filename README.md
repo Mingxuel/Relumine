@@ -12,7 +12,7 @@ English | [简体中文](README.zh-CN.md)
 
 ## UI prototype (P0)
 
-A clickable **React + TypeScript + Three.js** prototype of the proposed interface is included. It covers the home page, new-project flow and all five steps, using **mock data only** — it does not decode video, run AI modules, call external model APIs, or upload anything.
+A clickable **React + TypeScript + Three.js** prototype of the proposed interface is included. It covers the home page, new-project flow and all five steps. A real local video chosen in the New Project dialog is read in the browser for its metadata and a poster frame; everything beyond that still uses **mock data** — no AI analyzer, cleaning module, external model API or upload is involved.
 
 ![Relumine workspace prototype — Stage](docs/ui/screenshots/stage-en.png)
 
@@ -39,15 +39,17 @@ pnpm preview    # http://127.0.0.1:4173
 
 Use `lang=en` for English. A Chromium-based desktop browser with WebGL is recommended for the 3D previs.
 
-**Interactive in P0**: home and new-project flow; Step 1 wipe comparison and cleaning settings; Step 2 character wall, category tabs and the character-confirmation gate; Step 3 storyboard overview, WebGL previs with director/camera views, object picking, asset library, context inspector and a CapCut-like audition timeline; Step 4 scheme library and editable compiled prompt; Step 5 task list, export preview and a mock API generation flow.
+**Interactive in P0**: home and new-project flow with local video file import (real duration, resolution, size and poster frame); Step 1 wipe comparison and cleaning settings; Step 2 character wall, category tabs and the character-confirmation gate; Step 3 storyboard overview, WebGL previs with director/camera views, object picking, asset library, context inspector and a CapCut-like audition timeline; Step 4 scheme library and editable compiled prompt; Step 5 task list, export preview and a mock API generation flow.
 
-**Deliberately mocked**: real file decoding and cleaning, AI analyzers and 3D asset generation, real model API calls, final 3D rendering and multi-track editing. See the [UI proposal](docs/ui/proposal.md) for the full design and review questions.
+**Deliberately mocked**: cleaning and restoration, AI analyzers and 3D asset generation, real model API calls, final 3D rendering and multi-track editing. When a real video is imported, Step 1 labels the frame as an imported original and Steps 2–5 show a banner that they still use sample analysis data. See the [UI proposal](docs/ui/proposal.md) for the full design and review questions.
 
 The prototype has a browser smoke test:
 
 ```bash
 pnpm preview        # in one terminal
 pnpm smoke          # needs local Edge / Chrome; see scripts/smoke.mjs
+# optional: also test real local file import
+RELUMINE_IMPORT_VIDEO=/path/to/video.mp4 pnpm smoke
 ```
 
 ## Why Relumine

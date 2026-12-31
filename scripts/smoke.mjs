@@ -187,6 +187,35 @@ if (metrics.exportBox) {
 log('1280 × 720 layout has no horizontal overflow');
 
 await page.setViewportSize({ width: 1440, height: 900 });
+
+// 9. Optional real local video import (set RELUMINE_IMPORT_VIDEO to a file path)
+const importVideoPath = process.env.RELUMINE_IMPORT_VIDEO;
+if (importVideoPath && fs.existsSync(importVideoPath)) {
+  const importName = path.basename(importVideoPath);
+  await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: /新建项目/ }).first().click();
+  await page.getByRole('dialog').waitFor();
+  await page.locator('input[type=file]').setInputFiles(importVideoPath);
+  await page.getByRole('dialog').getByText('已就绪').waitFor({ timeout: 60000 });
+  await screenshot('13-new-project-real-video');
+  await page.getByRole('dialog').getByRole('button', { name: /创建项目/ }).click();
+  await page.getByText('原始帧与影调预览').waitFor({ timeout: 15000 });
+  const ingestBody = await page.locator('body').innerText();
+  assert.ok(ingestBody.includes(importName), 'Step 1 should show the real video file name');
+  assert.ok(ingestBody.includes('真实画面 · 清洗未接入'), 'Step 1 should say cleaning is not connected');
+  await screenshot('14-ingest-real-video');
+
+  await page.getByRole('button', { name: /下一步：解析/ }).click();
+  await page.getByText('角色墙').first().waitFor();
+  const analyzeBody = await page.locator('body').innerText();
+  assert.ok(
+    analyzeBody.includes(`尚未由「${importName}」生成`),
+    'Step 2 should clearly mark that the analysis is still sample data',
+  );
+  await screenshot('15-analyze-real-video-banner');
+  log('real local video import reads metadata + poster frame; later steps are clearly marked as sample data');
+}
+
 if (errors.length > 0) {
   console.error('\nBrowser errors detected:');
   for (const error of errors) console.error(` - ${error}`);

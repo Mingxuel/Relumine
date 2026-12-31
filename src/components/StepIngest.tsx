@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronRight,
+  Clock,
   FileText,
   Film,
   Loader2,
@@ -10,6 +11,7 @@ import {
   RefreshCw,
   Volume2,
 } from 'lucide-react';
+import { formatTime } from '../data/mock';
 import { useI18n } from '../i18n';
 import { useAppStore } from '../store';
 import { FilmStill } from './FilmStill';
@@ -27,13 +29,23 @@ const CHECKS: Array<{ id: CheckId; en: string; zh: string; hintEn: string; hintZ
   { id: 'scratch', en: 'Scratch & dust', zh: '划痕与尘点', hintEn: 'Conservative inpaint', hintZh: '保守修补' },
 ];
 
+function aspectRatioLabel(width: number, height: number): string {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const divisor = gcd(width, height) || 1;
+  const ratioW = Math.round(width / divisor);
+  const ratioH = Math.round(height / divisor);
+  if (ratioW > 32 || ratioH > 32) return `${(width / height).toFixed(2)}:1`;
+  return `${ratioW}:${ratioH}`;
+}
+
 export function StepIngest() {
   const { tr } = useI18n();
   const setStep = useAppStore((s) => s.setStep);
   const showToast = useAppStore((s) => s.showToast);
+  const importedVideo = useAppStore((s) => s.importedVideo);
 
   const [preset, setPreset] = useState<Preset>('conservative');
-  const [mode, setMode] = useState<CompareMode>('wipe');
+  const [mode, setMode] = useState<CompareMode>(() => (importedVideo ? 'before' : 'wipe'));
   const [wipe, setWipe] = useState(46);
   const [dragging, setDragging] = useState(false);
   const [keepGrain, setKeepGrain] = useState(true);
@@ -59,6 +71,36 @@ export function StepIngest() {
   ];
 
   const activeCount = Object.values(checks).filter(Boolean).length;
+  const displayName = importedVideo?.name ?? 'wedding_1988.mov';
+  const displayMeta = importedVideo
+    ? `${formatTime(importedVideo.duration)} · ${importedVideo.width}×${importedVideo.height} · ${(
+        importedVideo.size /
+        (1024 * 1024)
+      ).toFixed(1)} MB`
+    : tr('4:3 · 02:31 · mono', '4:3 · 02:31 · 单声道');
+  const formatLabel = importedVideo
+    ? importedVideo.name.split('.').pop()?.toUpperCase() ?? importedVideo.mime
+    : 'DV / MOV';
+  const ratioLabel = importedVideo
+    ? aspectRatioLabel(importedVideo.width, importedVideo.height)
+    : '4:3';
+
+  const renderFrame = (quality: 'before' | 'after') => {
+    if (importedVideo) {
+      return (
+        <img
+          src={importedVideo.poster}
+          alt=""
+          draggable={false}
+          className={cx(
+            'absolute inset-0 block h-full w-full select-none object-contain',
+            quality === 'after' && 'contrast-[1.06] saturate-[1.12] brightness-[1.02]',
+          )}
+        />
+      );
+    }
+    return <FilmStill quality={quality} />;
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -83,19 +125,32 @@ export function StepIngest() {
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-[12.5px] font-semibold text-t1">
-                    wedding_1988.mov
+                    {displayName}
                   </div>
                   <div className="mt-1 text-[10px] text-t3">
-                    {tr('4:3 · 02:31 · mono', '4:3 · 02:31 · 单声道')}
+                    {displayMeta}
                   </div>
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line/70 pt-3">
-                {[
-                  { label: tr('Resolution', '分辨率'), value: '720 × 480' },
-                  { label: tr('Frame rate', '帧率'), value: '25 fps' },
-                  { label: tr('Format', '格式'), value: 'DV / MOV' },
-                ].map((row) => (
+                {(importedVideo
+                  ? [
+                      {
+                        label: tr('Resolution', '分辨率'),
+                        value: `${importedVideo.width} × ${importedVideo.height}`,
+                      },
+                      {
+                        label: tr('Frame rate', '帧率'),
+                        value: importedVideo.fps ? `${importedVideo.fps} fps` : '—',
+                      },
+                      { label: tr('Format', '格式'), value: formatLabel },
+                    ]
+                  : [
+                      { label: tr('Resolution', '分辨率'), value: '720 × 480' },
+                      { label: tr('Frame rate', '帧率'), value: '25 fps' },
+                      { label: tr('Format', '格式'), value: 'DV / MOV' },
+                    ]
+                ).map((row) => (
                   <div key={row.label}>
                     <div className="text-[9px] text-t3">{row.label}</div>
                     <div className="mt-1 font-mono text-[10px] text-t2">{row.value}</div>
@@ -109,13 +164,21 @@ export function StepIngest() {
                 <span className="text-[11px] font-medium text-t2">
                   {tr('Detected issues', '发现的问题')}
                 </span>
-                <span className="font-mono text-[9.5px] text-t3">4</span>
+                <span className="font-mono text-[9.5px] text-t3">
+                  {importedVideo ? '—' : '4'}
+                </span>
               </div>
               <div className="flex flex-wrap gap-1.5">
-                <Chip tone="warning">{tr('Flicker', '闪烁')}</Chip>
-                <Chip tone="warning">{tr('Scratches', '划痕')}</Chip>
-                <Chip>{tr('Film grain', '颗粒')}</Chip>
-                <Chip>{tr('Dust', '尘点')}</Chip>
+                {importedVideo ? (
+                  <Chip>{tr('Not analyzed yet · P0', '尚未分析 · P0')}</Chip>
+                ) : (
+                  <>
+                    <Chip tone="warning">{tr('Flicker', '闪烁')}</Chip>
+                    <Chip tone="warning">{tr('Scratches', '划痕')}</Chip>
+                    <Chip>{tr('Film grain', '颗粒')}</Chip>
+                    <Chip>{tr('Dust', '尘点')}</Chip>
+                  </>
+                )}
               </div>
             </div>
 
@@ -124,36 +187,78 @@ export function StepIngest() {
                 {tr('Processing queue', '处理队列')}
               </div>
               <div className="flex flex-col gap-2">
-                <div className="rounded-lg border border-line bg-bg2/40 p-3">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 size={14} className="text-success" />
-                    <span className="text-[11.5px] text-t1">{tr('Visual cleaning', '画面清洗')}</span>
-                    <span className="ml-auto font-mono text-[9.5px] text-success">
-                      {tr('done', '已完成')}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg3">
-                    <div className="h-full w-full rounded-full bg-success/80" />
-                  </div>
-                  <div className="mt-1.5 text-[9.5px] text-t3">
-                    {tr('Conservative preset · 00:31', '保守预设 · 00:31')}
-                  </div>
-                </div>
+                {importedVideo ? (
+                  <>
+                    <div className="rounded-lg border border-line bg-bg2/40 p-3">
+                      <div className="flex items-center gap-2">
+                        <Clock size={14} className="text-t3" />
+                        <span className="text-[11.5px] text-t1">
+                          {tr('Visual cleaning', '画面清洗')}
+                        </span>
+                        <span className="ml-auto font-mono text-[9.5px] text-t3">
+                          {tr('not connected', '未接入')}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-[9.5px] leading-4 text-t3">
+                        {tr(
+                          'Shows the real imported poster frame; no denoise or upscale module has run.',
+                          '当前展示真实导入的首帧；去噪与超分模块尚未运行。',
+                        )}
+                      </p>
+                    </div>
 
-                <div className="rounded-lg border border-line bg-bg2/40 p-3">
-                  <div className="flex items-center gap-2">
-                    <Loader2 size={14} className="animate-spin text-accent" />
-                    <span className="text-[11.5px] text-t1">{tr('Audio restoration', '音频修复')}</span>
-                    <span className="ml-auto font-mono text-[9.5px] text-accent">38%</span>
-                  </div>
-                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg3">
-                    <div className="h-full w-[38%] rounded-full bg-accent" />
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[9.5px] text-t3">
-                    <Volume2 size={10} />
-                    {tr('De-hiss · separation queued', '去嘶声 · 分离排队中')}
-                  </div>
-                </div>
+                    <div className="rounded-lg border border-line bg-bg2/40 p-3">
+                      <div className="flex items-center gap-2">
+                        <Volume2 size={14} className="text-t3" />
+                        <span className="text-[11.5px] text-t1">
+                          {tr('Audio restoration', '音频修复')}
+                        </span>
+                        <span className="ml-auto font-mono text-[9.5px] text-t3">
+                          {tr('not connected', '未接入')}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-[9.5px] leading-4 text-t3">
+                        {tr(
+                          'The audio track stays in your file. Restoration arrives with the pipeline.',
+                          '音轨仍留在你的文件中；修复将随管线一起接入。',
+                        )}
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-lg border border-line bg-bg2/40 p-3">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 size={14} className="text-success" />
+                        <span className="text-[11.5px] text-t1">{tr('Visual cleaning', '画面清洗')}</span>
+                        <span className="ml-auto font-mono text-[9.5px] text-success">
+                          {tr('done', '已完成')}
+                        </span>
+                      </div>
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg3">
+                        <div className="h-full w-full rounded-full bg-success/80" />
+                      </div>
+                      <div className="mt-1.5 text-[9.5px] text-t3">
+                        {tr('Conservative preset · 00:31', '保守预设 · 00:31')}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-line bg-bg2/40 p-3">
+                      <div className="flex items-center gap-2">
+                        <Loader2 size={14} className="animate-spin text-accent" />
+                        <span className="text-[11.5px] text-t1">{tr('Audio restoration', '音频修复')}</span>
+                        <span className="ml-auto font-mono text-[9.5px] text-accent">38%</span>
+                      </div>
+                      <div className="mt-2 h-1 overflow-hidden rounded-full bg-bg3">
+                        <div className="h-full w-[38%] rounded-full bg-accent" />
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-1.5 text-[9.5px] text-t3">
+                        <Volume2 size={10} />
+                        {tr('De-hiss · separation queued', '去嘶声 · 分离排队中')}
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 <div className="flex items-center gap-2 rounded-lg border border-transparent px-1 py-1 text-[10px] text-t3">
                   <Lock size={11} />
@@ -181,18 +286,32 @@ export function StepIngest() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <h2 className="text-[14px] font-semibold text-t1">
-                {tr('Before / after', '清洗前后对比')}
+                {importedVideo
+                  ? tr('Original frame & look preview', '原始帧与影调预览')
+                  : tr('Before / after', '清洗前后对比')}
               </h2>
               <p className="mt-0.5 text-[10.5px] text-t3">
-                {tr(
-                  'Cleaning only removes artifacts — it never invents detail.',
-                  '清洗只去掉伪影，绝不凭空生成细节。',
-                )}
+                {importedVideo
+                  ? tr(
+                      'Real cleaning is not connected in P0 — this is the actual imported frame.',
+                      'P0 尚未接入真实清洗——这里展示的是导入视频的真实画面。',
+                    )
+                  : tr(
+                      'Cleaning only removes artifacts — it never invents detail.',
+                      '清洗只去掉伪影，绝不凭空生成细节。',
+                    )}
               </p>
             </div>
             <div className="hidden items-center gap-1.5 text-[10px] text-t3 sm:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" />
-              {tr('Conservative preset applied', '已应用保守预设')}
+              <span
+                className={cx(
+                  'h-1.5 w-1.5 rounded-full',
+                  importedVideo ? 'bg-t3' : 'bg-success',
+                )}
+              />
+              {importedVideo
+                ? tr('Settings preview only · not applied', '仅设置预览 · 尚未应用')
+                : tr('Conservative preset applied', '已应用保守预设')}
             </div>
           </div>
 
@@ -220,23 +339,29 @@ export function StepIngest() {
             }}
             onPointerCancel={() => setDragging(false)}
           >
-            {mode === 'after' ? <FilmStill quality="after" /> : null}
-            {mode === 'before' ? <FilmStill quality="before" /> : null}
+            {mode === 'after' ? renderFrame('after') : null}
+            {mode === 'before' ? renderFrame('before') : null}
             {mode === 'wipe' ? (
               <>
-                <FilmStill quality="after" />
+                {renderFrame('after')}
                 <div
                   className="absolute inset-0"
                   style={{ clipPath: `inset(0 ${100 - wipe}% 0 0)` }}
                 >
-                  <FilmStill quality="before" />
+                  {renderFrame('before')}
                 </div>
               </>
             ) : null}
 
             <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2">
               <span className="rounded-full border border-white/10 bg-black/55 px-2.5 py-1 text-[10px] text-white/85 backdrop-blur-sm">
-                {mode === 'after' ? tr('Cleaned · 1988', '清洗后 · 1988') : tr('Original · 1988', '原片 · 1988')}
+                {importedVideo
+                  ? mode === 'after'
+                    ? tr('P0 look preview', 'P0 影调预览')
+                    : tr('Original · imported video', '原片 · 已导入视频')
+                  : mode === 'after'
+                    ? tr('Cleaned · 1988', '清洗后 · 1988')
+                    : tr('Original · 1988', '原片 · 1988')}
               </span>
               {mode === 'wipe' ? (
                 <span className="rounded-full border border-white/10 bg-black/40 px-2 py-1 text-[9px] text-white/55 backdrop-blur-sm">
@@ -245,7 +370,9 @@ export function StepIngest() {
               ) : null}
             </div>
             <div className="pointer-events-none absolute right-4 top-4 rounded-full border border-white/10 bg-black/50 px-2.5 py-1 text-[10px] text-white/75 backdrop-blur-sm">
-              {tr('Sample frame · P0 mock', '示例帧 · P0 模拟')}
+              {importedVideo
+                ? tr('Real frame · cleaning not connected', '真实画面 · 清洗未接入')
+                : tr('Sample frame · P0 mock', '示例帧 · P0 模拟')}
             </div>
 
             {mode === 'wipe' ? (
@@ -257,7 +384,7 @@ export function StepIngest() {
                   ↔
                 </span>
                 <span className="absolute left-1/2 top-4 -translate-x-1/2 whitespace-nowrap rounded-full bg-accent px-2 py-0.5 text-[9px] font-semibold text-[#1A1307]">
-                  {tr('Cleaned', '清洗后')}
+                  {importedVideo ? tr('P0 look', 'P0 影调') : tr('Cleaned', '清洗后')}
                 </span>
                 <span className="absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-white/10 bg-black/55 px-2 py-0.5 text-[9px] text-white/70 backdrop-blur-sm">
                   {tr('Original', '原片')}
@@ -267,8 +394,20 @@ export function StepIngest() {
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/65 to-transparent" />
             <div className="pointer-events-none absolute bottom-3 left-4 right-4 flex items-center justify-between text-[10px] text-white/65">
-              <span>{tr('Scratches repaired · Flicker reduced · Grain kept', '划痕已修补 · 闪烁已减轻 · 颗粒保留')}</span>
-              <span className="font-mono">00:12.5</span>
+              <span>
+                {importedVideo
+                  ? tr(
+                      'Imported frame · real cleaning module not connected yet',
+                      '已导入原帧 · 真实清洗模块尚未接入',
+                    )
+                  : tr(
+                      'Scratches repaired · Flicker reduced · Grain kept',
+                      '划痕已修补 · 闪烁已减轻 · 颗粒保留',
+                    )}
+              </span>
+              <span className="font-mono">
+                {importedVideo ? formatTime(importedVideo.posterTime ?? 0, true) : '00:12.5'}
+              </span>
             </div>
           </div>
 
@@ -278,7 +417,11 @@ export function StepIngest() {
                 [
                   { id: 'before', en: 'Original', zh: '原片' },
                   { id: 'wipe', en: 'Wipe', zh: '滑动对比' },
-                  { id: 'after', en: 'Cleaned', zh: '清洗后' },
+                  {
+                    id: 'after',
+                    en: importedVideo ? 'P0 look' : 'Cleaned',
+                    zh: importedVideo ? 'P0 影调' : '清洗后',
+                  },
                 ] as Array<{ id: CompareMode; en: string; zh: string }>
               ).map((item) => (
                 <button
@@ -298,7 +441,7 @@ export function StepIngest() {
             </div>
             <div className="flex items-center gap-1.5 text-[10px] text-t3">
               <span className="rounded border border-line bg-bg1 px-1.5 py-0.5 font-mono text-[9px]">
-                4:3
+                {ratioLabel}
               </span>
               <span>{tr('Frame-accurate · original timecode', '帧精确 · 保留原始时间码')}</span>
             </div>
@@ -425,11 +568,16 @@ export function StepIngest() {
               className="w-full"
               onClick={() =>
                 showToast(
-                  preset === 'conservative'
-                    ? tr('Cleaning re-run (mock) with the conservative preset.', '已按保守预设重跑清洗（模拟）。')
-                    : preset === 'balanced'
-                      ? tr('Cleaning re-run (mock) with the balanced preset.', '已按均衡预设重跑清洗（模拟）。')
-                      : tr('Cleaning re-run (mock) with the strong preset.', '已按强预设重跑清洗（模拟）。'),
+                  importedVideo
+                    ? tr(
+                        'Cleaning modules are not connected in P0. Your preset choices are recorded for the next iteration.',
+                        'P0 尚未接入清洗模块；当前预设选择会保留，供下一轮接入使用。',
+                      )
+                    : preset === 'conservative'
+                      ? tr('Cleaning re-run (mock) with the conservative preset.', '已按保守预设重跑清洗（模拟）。')
+                      : preset === 'balanced'
+                        ? tr('Cleaning re-run (mock) with the balanced preset.', '已按均衡预设重跑清洗（模拟）。')
+                        : tr('Cleaning re-run (mock) with the strong preset.', '已按强预设重跑清洗（模拟）。'),
                 )
               }
             >
