@@ -37,10 +37,16 @@ import { Button, Chip, cx, Modal, Portrait } from './ui';
 
 type TaskStatus = 'pending' | 'running' | 'done' | 'failed';
 
-function initialStatuses(): Record<number, TaskStatus> {
+function initialStatuses(showMockResults: boolean): Record<number, TaskStatus> {
   const result: Record<number, TaskStatus> = {};
   SHOTS.forEach((shot, index) => {
-    result[shot.id] = index < 4 ? 'done' : shot.id === 5 ? 'failed' : 'pending';
+    result[shot.id] = showMockResults
+      ? index < 4
+        ? 'done'
+        : shot.id === 5
+          ? 'failed'
+          : 'pending'
+      : 'pending';
   });
   return result;
 }
@@ -179,8 +185,11 @@ export function StepDeliver() {
   const openExport = useAppStore((s) => s.openExport);
   const closeExport = useAppStore((s) => s.closeExport);
   const showToast = useAppStore((s) => s.showToast);
+  const importedVideo = useAppStore((s) => s.importedVideo);
 
-  const [statuses, setStatuses] = useState<Record<number, TaskStatus>>(initialStatuses);
+  const [statuses, setStatuses] = useState<Record<number, TaskStatus>>(() =>
+    initialStatuses(!importedVideo),
+  );
   const [apiModalOpen, setApiModalOpen] = useState(false);
   const timeoutRef = useRef<number | null>(null);
 
@@ -254,6 +263,16 @@ export function StepDeliver() {
   };
 
   const startMockGeneration = () => {
+    if (importedVideo) {
+      setApiModalOpen(false);
+      showToast(
+        tr(
+          'No real video-generation backend is connected yet. This imported project cannot generate a final video in P0.',
+          '尚未接入真实视频生成后端——当前导入的真实项目在 P0 无法生成最终视频。',
+        ),
+      );
+      return;
+    }
     setApiModalOpen(false);
     setStatuses((prev) => {
       const next = { ...prev };
@@ -380,10 +399,15 @@ export function StepDeliver() {
               {tr('P0 prototype', 'P0 原型')}
             </div>
             <p className="mt-1.5">
-              {tr(
-                'No external API is called and no file is uploaded. Generation and render buttons are mock flows to validate the interface.',
-                '不会调用外部 API，也不会上传文件。生成与渲染按钮是用于验证界面的模拟流程。',
-              )}
+              {importedVideo
+                ? tr(
+                    'This is a real imported video. Real analysis and generation are not connected yet: the Generate button only reports that blocker and never marks tasks complete. The task list above is still the demo sample.',
+                    '这是真实导入的视频。真实解析与生成尚未接入：生成按钮只会提示阻塞点，不会把任务标记为完成。上方任务列表仍是演示样例。',
+                  )
+                : tr(
+                    'No external API is called and no file is uploaded. Generation and render buttons are mock flows to validate the interface.',
+                    '不会调用外部 API，也不会上传文件。生成与渲染按钮是用于验证界面的模拟流程。',
+                  )}
             </p>
           </div>
 
@@ -437,7 +461,22 @@ export function StepDeliver() {
               <Box size={12} />
               {tr('Render with 3D', '3D 渲染')}
             </Button>
-            <Button variant="primary" size="sm" onClick={() => setApiModalOpen(true)}>
+            <Button
+              variant={importedVideo ? 'secondary' : 'primary'}
+              size="sm"
+              onClick={() => {
+                if (importedVideo) {
+                  showToast(
+                    tr(
+                      'No real video-generation backend is connected yet. This imported project cannot generate a final video in P0.',
+                      '尚未接入真实视频生成后端——当前导入的真实项目在 P0 无法生成最终视频。',
+                    ),
+                  );
+                  return;
+                }
+                setApiModalOpen(true);
+              }}
+            >
               <Rocket size={12} />
               {tr('Generate with API', 'API 生成')}
             </Button>

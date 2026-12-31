@@ -213,7 +213,27 @@ if (importVideoPath && fs.existsSync(importVideoPath)) {
     'Step 2 should clearly mark that the analysis is still sample data',
   );
   await screenshot('15-analyze-real-video-banner');
-  log('real local video import reads metadata + poster frame; later steps are clearly marked as sample data');
+
+  await page.getByTitle('前往第 5 步').click();
+  await page.getByText('生成任务列表').first().waitFor();
+  const deliverBody = await page.locator('body').innerText();
+  assert.ok(
+    deliverBody.includes('这是真实导入的视频'),
+    'Step 5 should explain that real generation is not connected',
+  );
+  await page.getByRole('button', { name: /API 生成/ }).click();
+  await page.waitForTimeout(350);
+  const blockedBody = await page.locator('body').innerText();
+  assert.ok(
+    blockedBody.includes('尚未接入真实视频生成后端'),
+    'Generate must report the missing backend for a real imported video',
+  );
+  assert.ok(
+    !blockedBody.includes('模拟生成完成'),
+    'A real imported project must never be marked as mock-generated',
+  );
+  await screenshot('16-deliver-real-video-blocked');
+  log('real local video import reads metadata + poster; later steps stay sample and generation is blocked honestly');
 }
 
 if (errors.length > 0) {

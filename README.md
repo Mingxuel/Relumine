@@ -41,7 +41,7 @@ Use `lang=en` for English. A Chromium-based desktop browser with WebGL is recomm
 
 **Interactive in P0**: home and new-project flow with local video file import (real duration, resolution, size and poster frame); Step 1 wipe comparison and cleaning settings; Step 2 character wall, category tabs and the character-confirmation gate; Step 3 storyboard overview, WebGL previs with director/camera views, object picking, asset library, context inspector and a CapCut-like audition timeline; Step 4 scheme library and editable compiled prompt; Step 5 task list, export preview and a mock API generation flow.
 
-**Deliberately mocked**: cleaning and restoration, AI analyzers and 3D asset generation, real model API calls, final 3D rendering and multi-track editing. When a real video is imported, Step 1 labels the frame as an imported original and Steps 2–5 show a banner that they still use sample analysis data. See the [UI proposal](docs/ui/proposal.md) for the full design and review questions.
+**Deliberately mocked**: cleaning and restoration, AI analyzers and 3D asset generation, real model API calls, final 3D rendering and multi-track editing. When a real video is imported, Step 1 labels the frame as an imported original, Steps 2–5 show a banner that they still use sample analysis data, and the Generate button is blocked with an explanation — no final video is produced in P0. See the [UI proposal](docs/ui/proposal.md) for the full design and review questions.
 
 The prototype has a browser smoke test:
 
